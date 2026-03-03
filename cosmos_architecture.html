@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosmos-Reason2 Architecture</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --nv-green: #76B900;
+            --nv-green-glow: rgba(118, 185, 0, 0.4);
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+        }
+        
+        body {
+            background-color: #020617;
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Node Styles */
+        .node-card {
+            background-color: var(--card-bg);
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            width: 260px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 10;
+        }
+
+        .node-card.active-cosmos {
+            border-color: var(--nv-green);
+            box-shadow: 0 0 20px var(--nv-green-glow);
+        }
+
+        .node-card.error-state {
+            border-color: #ef4444;
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+            animation: shake 0.5s infinite alternate;
+        }
+
+        /* SVG Lines and Animations */
+        .flow-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .path-line {
+            fill: none;
+            stroke: #334155;
+            stroke-width: 3;
+            transition: stroke 0.4s;
+        }
+
+        .path-flow {
+            fill: none;
+            stroke: var(--nv-green);
+            stroke-width: 4;
+            stroke-dasharray: 12 12;
+            animation: flowAnim 1s linear infinite;
+            opacity: 0;
+            transition: opacity 0.4s;
+        }
+
+        .path-flow.active {
+            opacity: 1;
+        }
+
+        .path-flow.error {
+            stroke: #ef4444;
+            stroke-dasharray: 8 16;
+            animation: flowAnim 0.5s linear infinite;
+        }
+
+        @keyframes flowAnim {
+            from { stroke-dashoffset: 24; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes pulseGlow {
+            0% { box-shadow: 0 0 0 0 rgba(118, 185, 0, 0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(118, 185, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(118, 185, 0, 0); }
+        }
+
+        @keyframes shake {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            25% { transform: translate(-51%, -50%) rotate(-1deg); }
+            50% { transform: translate(-50%, -50%) rotate(0deg); }
+            75% { transform: translate(-49%, -50%) rotate(1deg); }
+            100% { transform: translate(-50%, -50%) rotate(0deg); }
+        }
+
+        /* Pulse Dot */
+        .pulse-dot {
+            width: 12px;
+            height: 12px;
+            background-color: var(--nv-green);
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen items-center justify-center p-8">
+
+    <!-- Header Section -->
+    <div class="text-center mb-8 max-w-3xl z-20">
+        <div class="inline-flex items-center space-x-2 bg-slate-800 px-4 py-1.5 rounded-full border border-slate-700 text-[#76B900] mb-4">
+            <i class="fas fa-microchip"></i>
+            <span class="text-sm font-bold tracking-wide">Solomon x NVIDIA</span>
+        </div>
+        <h1 class="text-4xl font-extrabold mb-4">Cosmos-Reason2 <span class="text-transparent bg-clip-text bg-gradient-to-r from-[#76B900] to-green-400">VLA Architecture Upgrade</span></h1>
+        <p class="text-slate-400">
+            Demonstrating how we leverage Cosmos-Reason2 as a high-level cognitive brain for "task state verification" and "edge case correction" on the base VLA model, breaking through the 70% success rate bottleneck to achieve 100% autonomous logistics handling.
+        </p>
+    </div>
+
+    <!-- Interaction Controls -->
+    <div class="mb-10 flex space-x-4 z-20">
+        <button id="toggleBtn" onclick="toggleArchitecture()" class="px-6 py-3 rounded-lg font-bold transition-all flex items-center shadow-lg bg-slate-800 text-slate-300 border border-slate-600 hover:bg-slate-700">
+            <i class="fas fa-power-off mr-2"></i> Simulate Current State (Pure VLA)
+        </button>
+    </div>
+
+    <!-- Architecture Container (Fixed ratio for SVG coordinate accuracy) -->
+    <div class="relative w-full max-w-5xl h-[600px] bg-[#0b1121] rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+        
+        <!-- SVG Connections -->
+        <svg class="flow-svg" preserveAspectRatio="none">
+            <!-- Input to VLA (Path 1) -->
+            <path class="path-line" d="M 150 300 C 300 300, 300 450, 450 450" />
+            <path id="flow-input-vla" class="path-flow active error" d="M 150 300 C 300 300, 300 450, 450 450" />
+
+            <!-- Input to Cosmos (Path 2) -->
+            <path class="path-line" d="M 150 300 C 300 300, 300 150, 450 150" />
+            <path id="flow-input-cosmos" class="path-flow" d="M 150 300 C 300 300, 300 150, 450 150" />
+
+            <!-- Cosmos to VLA (Path 3: The Magic) -->
+            <path class="path-line" d="M 450 150 C 450 300, 450 300, 450 450" />
+            <path id="flow-cosmos-vla" class="path-flow" d="M 450 150 C 450 300, 450 300, 450 450" />
+
+            <!-- VLA to Output (Path 4) -->
+            <path class="path-line" d="M 450 450 C 650 450, 700 300, 850 300" />
+            <path id="flow-vla-out" class="path-flow active error" d="M 450 450 C 650 450, 700 300, 850 300" />
+        </svg>
+
+        <!-- Node 1: Sensor & Input -->
+        <div class="node-card" style="left: 15%; top: 50%;">
+            <div class="flex items-center text-slate-300 mb-3">
+                <i class="fas fa-camera text-xl mr-3 text-blue-400"></i>
+                <h3 class="font-bold text-lg">Multimodal Input</h3>
+            </div>
+            <p class="text-xs text-slate-400 border-l-2 border-blue-400 pl-2 mb-2">RGB-D Vision (Real-time)</p>
+            <p class="text-xs text-slate-400 border-l-2 border-purple-400 pl-2">Human Language (Task Prompt)</p>
+            <div class="mt-3 flex items-center justify-end">
+                <span class="text-[10px] text-slate-500 uppercase tracking-wider">Stream Active</span>
+            </div>
+        </div>
+
+        <!-- Node 2: Cosmos-Reason2 (The Brain) -->
+        <div id="node-cosmos" class="node-card opacity-40 grayscale" style="left: 45%; top: 25%;">
+            <div class="flex items-center mb-3">
+                <i class="fas fa-brain text-2xl mr-3 text-[#76B900]"></i>
+                <h3 class="font-bold text-lg text-white">Cosmos-Reason2</h3>
+            </div>
+            <div class="bg-slate-900 rounded p-2 mb-2 border border-slate-700">
+                <p class="text-xs text-slate-300"><i class="fas fa-search-plus text-[#76B900] mr-1"></i> High-Level Semantic Reasoning</p>
+                <p class="text-xs text-slate-300 mt-1"><i class="fas fa-check-circle text-[#76B900] mr-1"></i> Task State Verification</p>
+            </div>
+            <div class="text-[10px] text-[#76B900] text-center font-mono" id="cosmos-status">
+                INACTIVE (OFFLINE)
+            </div>
+        </div>
+
+        <!-- Node 3: Base VLA Model -->
+        <div id="node-vla" class="node-card error-state" style="left: 45%; top: 75%;">
+            <div class="flex items-center text-slate-300 mb-3">
+                <i class="fas fa-network-wired text-xl mr-3 text-indigo-400"></i>
+                <h3 class="font-bold text-lg">Solomon VLA Model</h3>
+            </div>
+            <p class="text-xs text-slate-400 mb-2 leading-relaxed">
+                Handles real-time Action Generation. High-speed processing, but prone to hallucinations or misjudgments in complex logistics edge cases.
+            </p>
+            <div class="flex items-center text-xs mt-3 bg-slate-900 p-1.5 rounded" id="vla-status-box">
+                <i class="fas fa-exclamation-triangle text-red-500 mr-2" id="vla-status-icon"></i>
+                <span class="text-red-400" id="vla-status-text">Edge Case: Verification Failed</span>
+            </div>
+        </div>
+
+        <!-- Node 4: Physical Execution -->
+        <div id="node-output" class="node-card border-red-500" style="left: 85%; top: 50%;">
+            <div class="flex items-center text-slate-300 mb-3">
+                <i class="fas fa-robot text-2xl mr-3 text-slate-200"></i>
+                <h3 class="font-bold text-lg">Physical Robot</h3>
+            </div>
+            <div class="flex justify-between text-xs text-slate-400 mb-2">
+                <span>Unitree G1</span>
+                <span>/</span>
+                <span>UCR Humanoid</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-4 mt-4 overflow-hidden relative">
+                <div id="success-bar" class="bg-red-500 h-full text-[10px] font-bold text-white text-center leading-4 transition-all duration-1000" style="width: 70%;">70%</div>
+            </div>
+            <p class="text-center text-xs mt-1 text-slate-400" id="output-text">Human Intervention Required</p>
+        </div>
+
+        <!-- Explanation Panel (Floating) -->
+        <div class="absolute bottom-6 right-6 max-w-sm bg-slate-900/90 backdrop-blur border border-slate-700 p-4 rounded-xl z-20">
+            <h4 class="text-[#76B900] font-bold text-sm mb-2" id="panel-title">⚠️ Current Pain Point</h4>
+            <p class="text-xs text-slate-300 leading-relaxed" id="panel-desc">
+                When relying solely on the base VLA model, it lacks high-level logical reasoning to handle edge cases like lighting changes or stacked package interference, stalling the task verification success rate at 70%.
+            </p>
+        </div>
+
+    </div>
+
+    <script>
+        let isCosmosEnabled = false;
+
+        function toggleArchitecture() {
+            isCosmosEnabled = !isCosmosEnabled;
+            const btn = document.getElementById('toggleBtn');
+            const cosmosNode = document.getElementById('node-cosmos');
+            const vlaNode = document.getElementById('node-vla');
+            const outputNode = document.getElementById('node-output');
+            
+            // Flow paths
+            const flowInCosmos = document.getElementById('flow-input-cosmos');
+            const flowCosmosVla = document.getElementById('flow-cosmos-vla');
+            const flowInVla = document.getElementById('flow-input-vla');
+            const flowVlaOut = document.getElementById('flow-vla-out');
+
+            // UI Elements
+            const successBar = document.getElementById('success-bar');
+            const cosmosStatus = document.getElementById('cosmos-status');
+            const vlaStatusIcon = document.getElementById('vla-status-icon');
+            const vlaStatusText = document.getElementById('vla-status-text');
+            const outputText = document.getElementById('output-text');
+            const panelTitle = document.getElementById('panel-title');
+            const panelDesc = document.getElementById('panel-desc');
+
+            if (isCosmosEnabled) {
+                // Button Style
+                btn.innerHTML = '<i class="fas fa-brain mr-2"></i> Disable Cosmos-Reason2';
+                btn.className = "px-6 py-3 rounded-lg font-bold transition-all flex items-center shadow-[0_0_15px_rgba(118,185,0,0.4)] bg-[#76B900] text-black border border-transparent hover:bg-green-500";
+
+                // Activate Cosmos Node
+                cosmosNode.classList.remove('opacity-40', 'grayscale');
+                cosmosNode.classList.add('active-cosmos');
+                cosmosStatus.innerHTML = '<span class="pulse-dot mr-1"></span> REASONING ACTIVE';
+
+                // Fix VLA Status
+                vlaNode.classList.remove('error-state');
+                vlaStatusIcon.className = "fas fa-check text-[#76B900] mr-2";
+                vlaStatusText.className = "text-[#76B900]";
+                vlaStatusText.textContent = "Receiving Reason2 Correction: Precise Execution";
+
+                // Fix Output Status
+                outputNode.classList.remove('border-red-500');
+                outputNode.classList.add('border-[#76B900]');
+                successBar.style.width = '99%';
+                successBar.className = "bg-[#76B900] h-full text-[10px] font-bold text-black text-center leading-4 transition-all duration-1000";
+                successBar.textContent = "99.9%";
+                outputText.textContent = "Task Fully Autonomous";
+
+                // Update Data Flow
+                flowInCosmos.classList.add('active');
+                flowCosmosVla.classList.add('active');
+                flowInVla.classList.remove('error', 'active'); // VLA directly from input is suppressed visually or shown as normal
+                flowInVla.classList.add('active');
+                flowInVla.style.stroke = '#334155'; // Dimmed, indicating not solely relying on it
+                flowVlaOut.classList.remove('error');
+                flowVlaOut.style.stroke = '#76B900';
+
+                // Update Panel
+                panelTitle.textContent = "✨ Solution (Solomon x NVIDIA)";
+                panelDesc.innerHTML = "Injecting <strong>Cosmos-Reason2</strong> as the supervisory brain. When it detects an abnormal VLA trajectory, it intervenes in real-time with spatial reasoning (e.g., 'Package occluded, adjusting grasp angle'), feeding correction vectors to the VLA, successfully boosting reliability to the commercial standard of 99%+.";
+
+            } else {
+                // Revert to Default (Error State)
+                btn.innerHTML = '<i class="fas fa-power-off mr-2"></i> Simulate Cosmos-Reason2 Integration';
+                btn.className = "px-6 py-3 rounded-lg font-bold transition-all flex items-center shadow-lg bg-slate-800 text-slate-300 border border-slate-600 hover:bg-slate-700";
+
+                cosmosNode.classList.add('opacity-40', 'grayscale');
+                cosmosNode.classList.remove('active-cosmos');
+                cosmosStatus.innerHTML = 'INACTIVE (OFFLINE)';
+
+                vlaNode.classList.add('error-state');
+                vlaStatusIcon.className = "fas fa-exclamation-triangle text-red-500 mr-2";
+                vlaStatusText.className = "text-red-400";
+                vlaStatusText.textContent = "Edge Case Encountered: Verification Failed";
+
+                outputNode.classList.add('border-red-500');
+                outputNode.classList.remove('border-[#76B900]');
+                successBar.style.width = '70%';
+                successBar.className = "bg-red-500 h-full text-[10px] font-bold text-white text-center leading-4 transition-all duration-1000";
+                successBar.textContent = "70%";
+                outputText.textContent = "Human Intervention Required";
+
+                flowInCosmos.classList.remove('active');
+                flowCosmosVla.classList.remove('active');
+                flowInVla.classList.add('error', 'active');
+                flowInVla.style.stroke = ''; 
+                flowVlaOut.classList.add('error');
+                flowVlaOut.style.stroke = '';
+
+                panelTitle.textContent = "⚠️ Current Pain Point";
+                panelDesc.innerHTML = "When relying solely on the base VLA model, it lacks high-level logical reasoning to handle edge cases like lighting changes or stacked package interference, stalling the task verification success rate at 70%.";
+            }
+        }
+    </script>
+</body>
+</html>
